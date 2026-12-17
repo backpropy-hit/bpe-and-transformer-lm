@@ -61,3 +61,21 @@ python -m cs336_basics.train --train_data data/out/train.npy --val_data data/out
 # Generate
 python -m cs336_basics.generate --ckpt checkpoints/ckpt_step_5000.pt --tokenizer_dir data/out/tokenizer --prompt "Once upon a time"
 ```
+
+## Architectural Ablations (1,500 steps)
+Controlled single-change ablations run via `cs336_basics/ablate.py` on the same 50 MB TinyStories slice (`batch_size=64`, `context_length=256`, `max_lr=1e-3`, `min_lr=1e-4`, `seed=42`):
+
+| Variant | Final Train Loss | Final Val Loss | Δ vs. Baseline (Val) |
+| :--- | :---: | :---: | :---: |
+| Baseline (Pre-Norm + RoPE + SwiGLU) | 1.7287 | 1.8598 | — |
+| Post-Norm (vs. Pre-Norm) | 1.7173 | 1.8449 | -0.0149 |
+| No RMSNorm | 1.6745 | 1.8643 | +0.0045 |
+| SiLU FFN (`d_ff=2048`, vs. SwiGLU) | 1.8327 | 1.9268 | +0.0670 |
+| No RoPE | 1.8642 | 1.9545 | +0.0947 |
+
+![Architectural Ablation Curves](assets/ablation_curve.png)
+
+**Key takeaways:**
+* Removing **RoPE** caused the largest drop in validation loss (+0.0947), confirming the importance of explicit positional encoding.
+* Replacing **SwiGLU** with an ungated parameter-matched **SiLU FFN** degraded validation loss by +0.0670.
+* At 4 layers with cosine warmup and gradient clipping, **Post-Norm** and **No RMSNorm** remained stable; No RMSNorm achieved the lowest train loss (1.6745) but generalized worse than baseline.
